@@ -118,6 +118,8 @@ npx eas-cli@latest build --platform android
 npx eas-cli@latest build --platform ios
 ```
 
+Android production builds use an App Bundle with release code minification and resource shrinking enabled. Google Play generates device-specific APKs from the bundle, avoiding a universal APK with native libraries for every architecture. The preview profile continues to produce an APK for direct installation.
+
 Use the platform and profile that match your intended release workflow.
 
 ## License
