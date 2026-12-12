@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: EAS Android APK Build & Release
+    name: EAS Android APK Builds & Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,17 +33,50 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build APK on EAS and Download
+      - name: Build ABI-specific APKs on EAS
         run: |
-          BUILD_JSON=$(eas build --platform android --profile preview --non-interactive --wait --json)
-          APK_URL=$(echo "$BUILD_JSON" | jq -r '.[0].artifacts.buildUrl')
-          curl -L "$APK_URL" -o FlagOra-latest.apk
+          for profile in preview-arm64 preview-armv7; do
+            BUILD_JSON=$(eas build --platform android --profile "$profile" --non-interactive --wait --json)
+            APK_URL=$(echo "$BUILD_JSON" | jq -r '.[0].artifacts.buildUrl')
+
+            case "$profile" in
+              preview-arm64) ABI="arm64-v8a" ;;
+              preview-armv7) ABI="armeabi-v7a" ;;
+            esac
+
+            curl --fail --location "$APK_URL" -o "FlagOra-${ABI}.apk"
+          done
+
+      - name: Verify APK size limit
+        run: |
+          MAX_APK_BYTES=20000000
+          for apk in FlagOra-arm64-v8a.apk FlagOra-armeabi-v7a.apk; do
+            APK_BYTES=$(stat -c%s "$apk")
+            if [ "$APK_BYTES" -ge "$MAX_APK_BYTES" ]; then
+              echo "::error::$apk is ${APK_BYTES} bytes; expected less than 20 MB"
+              exit 1
+            fi
+            echo "$apk is ${APK_BYTES} bytes"
+          done
+
+      - name: Remove old universal APK assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ASSET_NAMES=$(gh release view v1.0.0 --json assets --jq '.assets[].name')
+          for asset in FlagOra-latest.apk FlagOra.v1.0.0.apk; do
+            if printf '%s\n' "$ASSET_NAMES" | grep -Fxq "$asset"; then
+              gh release delete-asset v1.0.0 "$asset" --yes
+            fi
+          done
 
       - name: Upload APK to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
-          name: FlagOra v1.0.0 – Android APK
-          files: FlagOra-latest.apk
+          name: FlagOra v1.0.0 – Android APKs
+          files: |
+            FlagOra-arm64-v8a.apk
+            FlagOra-armeabi-v7a.apk
           overwrite_files: true
           fail_on_unmatched_files: true

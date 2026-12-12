@@ -118,7 +118,7 @@ npx eas-cli@latest build --platform android
 npx eas-cli@latest build --platform ios
 ```
 
-Android production builds use an App Bundle with release code minification and resource shrinking enabled. Google Play generates device-specific APKs from the bundle, avoiding a universal APK with native libraries for every architecture. The preview profile continues to produce an APK for direct installation.
+Android production builds use an App Bundle with release code minification and resource shrinking enabled. Google Play generates device-specific APKs from the bundle. The GitHub release workflow publishes compressed, ABI-specific APKs for `arm64-v8a` (most Android phones) and `armeabi-v7a` (32-bit ARM devices); install the variant matching your device. This avoids shipping a universal APK containing native libraries for every architecture. CI checks that both APKs are below 20 MB before updating the release.
 
 Use the platform and profile that match your intended release workflow.
 
